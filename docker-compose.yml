@@ -1,0 +1,28 @@
+version: "3.9"
+
+services:
+
+  # ── Web UI (enrollment form + admin dashboard) ───────────────────────────
+  web:
+    build: .
+    command: python run.py --serve
+    ports:
+      - "5000:5000"
+    env_file: .env
+    volumes:
+      - db_data:/data
+    restart: unless-stopped
+
+  # ── Agent worker (one thread per active customer) ─────────────────────────
+  worker:
+    build: .
+    command: python run.py
+    env_file: .env
+    volumes:
+      - db_data:/data     # shares the same SQLite file
+    restart: unless-stopped
+    depends_on:
+      - web
+
+volumes:
+  db_data:               # persistent volume for visa_bot.db

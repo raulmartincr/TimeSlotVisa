@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Visa Bot</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #0a1628; --surface: #111e35; --surface2: #162238;
+      --border:  #1e2e4a; --accent: #22d3a7;
+      --text:    #e2e8f0; --muted: #64748b;
+      --green:   #34d399; --yellow: #fbbf24;
+      --red:     #f87171; --blue: #60a5fa; --purple: #a78bfa;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; }
+
+    header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { font-size: 1.1rem; font-weight: 700; }
+    header h1 span { color: var(--accent); }
+    .header-meta { font-size: .78rem; color: var(--muted); }
+
+    .stats-bar {
+      display: flex; gap: 12px; flex-wrap: wrap;
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 18px;
+      min-width: 100px;
+    }
+    .stat-val  { font-size: 1.6rem; font-weight: 800; line-height: 1; }
+    .stat-label{ font-size: .7rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+    .stat-val.green  { color: var(--green); }
+    .stat-val.yellow { color: var(--yellow); }
+    .stat-val.blue   { color: var(--blue); }
+    .stat-val.red    { color: var(--red); }
+    .stat-val.purple { color: var(--purple); }
+
+    .container { padding: 24px 28px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .82rem;
+    }
+    thead th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:hover { background: var(--surface2); }
+    td { padding: 12px 12px; vertical-align: middle; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-size: .7rem;
+      font-weight: 700;
+    }
+    .badge-pending   { background: rgba(251,191,36,.15);  color: var(--yellow); border: 1px solid rgba(251,191,36,.3); }
+    .badge-active    { background: rgba(52,211,153,.12);  color: var(--green);  border: 1px solid rgba(52,211,153,.3); }
+    .badge-completed { background: rgba(96,165,250,.12);  color: var(--blue);   border: 1px solid rgba(96,165,250,.3); }
+    .badge-paused    { background: rgba(167,139,250,.12); color: var(--purple); border: 1px solid rgba(167,139,250,.3); }
+    .badge-failed    { background: rgba(248,113,113,.12); color: var(--red);    border: 1px solid rgba(248,113,113,.3); }
+
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: .73rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: opacity .15s;
+    }
+    .btn:hover   { opacity: .8; }
+    .btn:disabled{ opacity: .4; cursor: not-allowed; }
+    .btn-confirm { background: rgba(52,211,153,.15); color: var(--green);  border-color: rgba(52,211,153,.3); }
+    .btn-pause   { background: rgba(251,191,36,.12); color: var(--yellow); border-color: rgba(251,191,36,.3); }
+    .btn-resume  { background: rgba(96,165,250,.12); color: var(--blue);   border-color: rgba(96,165,250,.3); }
+    .btn-payment { background: rgba(167,139,250,.15);color: var(--purple); border-color: rgba(167,139,250,.3); }
+    .btn-log     { background: var(--surface2);      color: var(--muted);  border-color: var(--border); }
+
+    .badge-awaiting_payment { background: rgba(167,139,250,.12); color: var(--purple); border: 1px solid rgba(167,139,250,.3); }
+    .result-info  { font-size: .78rem; color: var(--green); margin-top: 2px; }
+    .result-deadline { color: var(--muted); font-size: .7rem; }
+
+    .short-id { font-family: monospace; font-size: .78rem; color: var(--muted); }
+
+    /* ── Event log panel ── */
+    #log-panel {
+      display: none;
+      position: fixed;
+      top: 0; right: 0;
+      width: 420px; height: 100vh;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      z-index: 100;
+      padding: 20px;
+    }
+    #log-panel h3 { font-size: .95rem; margin-bottom: 16px; color: var(--accent); }
+    #log-panel .close-btn {
+      float: right; background: none; border: none;
+      color: var(--muted); font-size: 1.2rem; cursor: pointer; margin-top: -4px;
+    }
+    .event-item {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: .78rem;
+    }
+    .event-item .event-time  { color: var(--muted); font-size: .7rem; }
+    .event-item .event-type  { font-weight: 700; margin: 2px 0; }
+    .event-item .event-msg   { color: var(--muted); }
+
+    .empty { color: var(--muted); font-size: .85rem; padding: 24px 0; text-align: center; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Visa Bot <span>Admin</span></h1>
+  <span class="header-meta">{{ stats.total }} total customers</span>
+</header>
+
+<div class="stats-bar">
+  <div class="stat"><div class="stat-val yellow">{{ stats.pending }}</div><div class="stat-label">Pending Activation</div></div>
+  <div class="stat"><div class="stat-val green">{{ stats.active }}</div><div class="stat-label">Monitoring</div></div>
+  <div class="stat"><div class="stat-val purple">{{ stats.awaiting_payment }}</div><div class="stat-label">Awaiting Payment</div></div>
+  <div class="stat"><div class="stat-val blue">{{ stats.completed }}</div><div class="stat-label">Completed</div></div>
+  <div class="stat"><div class="stat-val purple">{{ stats.paused }}</div><div class="stat-label">Paused</div></div>
+  <div class="stat"><div class="stat-val red">{{ stats.failed }}</div><div class="stat-label">Failed</div></div>
+</div>
+
+<div class="container">
+  {% if not customers %}
+    <p class="empty">No customers yet. Share the enrollment page to get started.</p>
+  {% else %}
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Contact</th>
+        <th>Status</th>
+        <th>Current Appt</th>
+        <th>Target</th>
+        <th>Slot / Result</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in customers %}
+      <tr id="row-{{ c.id }}">
+        <td><span class="short-id">{{ c.id[:8] }}</span></td>
+        <td>{{ c.name }}</td>
+        <td>
+          <div>{{ c.contact_email }}</div>
+          {% if c.contact_whatsapp %}
+          <div style="color:var(--muted);font-size:.75rem">{{ c.contact_whatsapp }}</div>
+          {% endif %}
+        </td>
+        <td>
+          <span class="badge badge-{{ c.status }}" id="badge-{{ c.id }}">{{ c.status }}</span>
+        </td>
+        <td>{{ c.current_appointment_date }}</td>
+        <td>{{ c.target_date }}</td>
+        <td>
+          {% if c.rescheduled_to %}
+            <div class="result-info">{{ c.rescheduled_to }}</div>
+            {% if c.status == 'awaiting_payment' and c.payment_deadline %}
+              <div class="result-deadline">Pago vence: {{ c.payment_deadline | format_deadline }}</div>
+            {% endif %}
+          {% else %}
+            —
+          {% endif %}
+        </td>
+        <td>
+          <div class="actions">
+            {% if c.status == 'pending_payment' %}
+            <button class="btn btn-confirm" onclick="confirm_payment('{{ c.id }}')">Confirm Activation</button>
+            {% endif %}
+            {% if c.status == 'awaiting_payment' %}
+            <button class="btn btn-payment" onclick="confirm_payment_received('{{ c.id }}', '{{ c.rescheduled_to }}')">Payment Received</button>
+            {% endif %}
+            {% if c.status == 'active' %}
+            <button class="btn btn-pause" onclick="pause('{{ c.id }}')">Pause</button>
+            {% endif %}
+            {% if c.status == 'paused' %}
+            <button class="btn btn-resume" onclick="resume('{{ c.id }}')">Resume</button>
+            {% endif %}
+            <button class="btn btn-log" onclick="show_log('{{ c.id }}', '{{ c.name }}')">Logs</button>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+<!-- Event log side panel -->
+<div id="log-panel">
+  <button class="close-btn" onclick="document.getElementById('log-panel').style.display='none'">✕</button>
+  <h3 id="log-title">Events</h3>
+  <div id="log-content"></div>
+</div>
+
+<script>
+  async function api(url, method='POST') {
+    const res = await fetch(url, { method });
+    return res.json();
+  }
+
+  function set_badge(id, status) {
+    const el = document.getElementById('badge-' + id);
+    if (!el) return;
+    el.className = 'badge badge-' + status;
+    el.textContent = status;
+  }
+
+  async function confirm_payment(id) {
+    const r = await api('/api/admin/confirm/' + id);
+    if (r.status === 'active') {
+      set_badge(id, 'active');
+      document.querySelector(`#row-${id} .actions`).innerHTML =
+        `<button class="btn btn-pause" onclick="pause('${id}')">Pause</button>
+         <button class="btn btn-log"   onclick="show_log('${id}','')">Logs</button>`;
+    }
+  }
+
+  async function pause(id) {
+    const r = await api('/api/admin/pause/' + id);
+    if (r.status === 'paused') {
+      set_badge(id, 'paused');
+      document.querySelector(`#row-${id} .actions`).innerHTML =
+        `<button class="btn btn-resume" onclick="resume('${id}')">Resume</button>
+         <button class="btn btn-log"    onclick="show_log('${id}','')">Logs</button>`;
+    }
+  }
+
+  async function resume(id) {
+    const r = await api('/api/admin/resume/' + id);
+    if (r.status === 'active') {
+      set_badge(id, 'active');
+      document.querySelector(`#row-${id} .actions`).innerHTML =
+        `<button class="btn btn-pause" onclick="pause('${id}')">Pause</button>
+         <button class="btn btn-log"   onclick="show_log('${id}','')">Logs</button>`;
+    }
+  }
+
+  async function confirm_payment_received(id, rescheduledTo) {
+    if (!confirm(`Confirmar pago del servicio recibido.\nCita reagendada a: ${rescheduledTo}\n\n¿Continuar?`)) return;
+    const r = await api('/api/admin/payment/' + id);
+    if (r.status === 'completed') {
+      set_badge(id, 'completed');
+      document.querySelector(`#row-${id} .actions`).innerHTML =
+        `<button class="btn btn-log" onclick="show_log('${id}','')">Logs</button>`;
+    } else {
+      alert(r.error || 'Error al confirmar el pago');
+    }
+  }
+
+  async function show_log(id, name) {
+    document.getElementById('log-title').textContent = 'Events — ' + (name || id.slice(0,8));
+    document.getElementById('log-content').innerHTML = '<p style="color:var(--muted);font-size:.8rem">Loading...</p>';
+    document.getElementById('log-panel').style.display = 'block';
+
+    const events = await api('/api/admin/events/' + id, 'GET');
+    if (!events.length) {
+      document.getElementById('log-content').innerHTML = '<p class="empty">No events yet.</p>';
+      return;
+    }
+    document.getElementById('log-content').innerHTML = events.map(e => `
+      <div class="event-item">
+        <div class="event-time">${e.created_at}</div>
+        <div class="event-type">${e.event_type}</div>
+        ${e.message ? `<div class="event-msg">${e.message}</div>` : ''}
+      </div>
+    `).join('');
+  }
+
+  // Auto-refresh the page every 60 seconds
+  setTimeout(() => location.reload(), 60000);
+</script>
+
+</body>
+</html>

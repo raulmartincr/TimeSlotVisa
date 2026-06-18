@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estado de tu agente — Visa Bot</title>
+  <meta http-equiv="refresh" content="60" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a1628; --surface: #111e35; --border: #1e2e4a;
+      --accent: #22d3a7; --text: #e2e8f0; --muted: #64748b;
+      --green: #34d399; --yellow: #fbbf24; --blue: #60a5fa;
+      --purple: #a78bfa; --red: #f87171;
+    }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%; max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 24px 24px 20px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    .logo { font-size: .75rem; font-weight: 700; letter-spacing: 2px; color: var(--accent); text-transform: uppercase; margin-bottom: 6px; }
+    .card-header h1 { font-size: 1.1rem; font-weight: 700; }
+
+    .card-body { padding: 24px; }
+
+    .status-block {
+      text-align: center;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .status-icon { font-size: 2.5rem; margin-bottom: 8px; }
+    .status-label { font-size: 1rem; font-weight: 700; }
+    .status-sub   { font-size: .8rem; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+    .status-pending_payment    { background: rgba(251,191,36,.07);  border-color: rgba(251,191,36,.2); }
+    .status-active             { background: rgba(52,211,153,.07);  border-color: rgba(52,211,153,.2); }
+    .status-awaiting_payment   { background: rgba(167,139,250,.07); border-color: rgba(167,139,250,.2); }
+    .status-completed          { background: rgba(52,211,153,.07);  border-color: rgba(52,211,153,.3); }
+    .status-paused             { background: rgba(167,139,250,.07); border-color: rgba(167,139,250,.2); }
+    .status-failed             { background: rgba(248,113,113,.07); border-color: rgba(248,113,113,.2); }
+
+    .status-pending_payment  .status-label  { color: var(--yellow); }
+    .status-active           .status-label  { color: var(--green); }
+    .status-awaiting_payment .status-label  { color: var(--purple); }
+    .status-completed        .status-label  { color: var(--green); }
+    .status-paused           .status-label  { color: var(--purple); }
+    .status-failed           .status-label  { color: var(--red); }
+
+    .info-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: .85rem;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .label { color: var(--muted); }
+    .info-row .value { font-weight: 600; }
+    .info-row .value.accent { color: var(--accent); }
+    .info-row .value.green  { color: var(--green); }
+
+    .events { margin-top: 20px; }
+    .events h3 { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 10px; }
+    .event-item { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .78rem; }
+    .event-item:last-child { border-bottom: none; }
+    .event-time { color: var(--muted); font-size: .7rem; }
+    .event-msg  { color: var(--text); margin-top: 2px; }
+
+    .refresh-note { text-align: center; font-size: .7rem; color: var(--muted); margin-top: 20px; }
+
+    .not-found { text-align: center; padding: 48px 24px; }
+    .not-found h2 { font-size: 1.1rem; margin-bottom: 8px; }
+    .not-found p  { color: var(--muted); font-size: .85rem; }
+  </style>
+</head>
+<body>
+
+{% if not customer %}
+<div class="card">
+  <div class="not-found">
+    <h2>Agente no encontrado</h2>
+    <p>Verificá el enlace que recibiste. Si el problema persiste, contactanos por WhatsApp.</p>
+  </div>
+</div>
+
+{% else %}
+<div class="card">
+  <div class="card-header">
+    <div class="logo">Visa Bot CR</div>
+    <h1>Estado de tu agente</h1>
+  </div>
+  <div class="card-body">
+
+    {% set icons = {
+      'pending_payment':  '⏳',
+      'active':           '🔍',
+      'awaiting_payment': '✅',
+      'completed':        '🎉',
+      'paused':           '⏸️',
+      'failed':           '⚠️'
+    } %}
+    {% set labels = {
+      'pending_payment':  'Esperando pago de activación',
+      'active':           'Buscando cita activamente',
+      'awaiting_payment': '¡Cita adelantada!',
+      'completed':        'Todo listo',
+      'paused':           'Agente pausado',
+      'failed':           'Error — contactanos'
+    } %}
+    {% set subs = {
+      'pending_payment':  'Tu agente iniciará en cuanto confirmemos tu pago.',
+      'active':           'Tu agente revisa el portal cada minuto. Te avisamos cuando encontremos algo.',
+      'awaiting_payment': 'Tu cita fue reagendada. Revisá tu correo del portal para la confirmación.',
+      'completed':        'Servicio completado. ¡Que te vaya muy bien en tu cita!',
+      'paused':           'Tu agente está temporalmente detenido.',
+      'failed':           'Ocurrió un error. Por favor contactanos.'
+    } %}
+
+    <div class="status-block status-{{ customer.status }}">
+      <div class="status-icon">{{ icons.get(customer.status, '❓') }}</div>
+      <div class="status-label">{{ labels.get(customer.status, customer.status) }}</div>
+      <div class="status-sub">{{ subs.get(customer.status, '') }}</div>
+    </div>
+
+    <div class="info-row">
+      <span class="label">Cita actual</span>
+      <span class="value">{{ customer.current_appointment_date }}</span>
+    </div>
+    <div class="info-row">
+      <span class="label">Buscar antes de</span>
+      <span class="value">{{ customer.target_date }}</span>
+    </div>
+
+    {% if customer.status in ('awaiting_payment', 'completed') and customer.rescheduled_to %}
+    <div class="info-row">
+      <span class="label">Nueva cita</span>
+      <span class="value accent">{{ customer.rescheduled_to }}</span>
+    </div>
+    {% endif %}
+
+    {% if customer.status == 'awaiting_payment' and customer.payment_deadline %}
+    <div class="info-row">
+      <span class="label">Pago pendiente hasta</span>
+      <span class="value" id="deadline-display"
+            data-utc="{{ customer.payment_deadline }}">{{ customer.payment_deadline }}</span>
+    </div>
+    {% endif %}
+
+    <div class="info-row">
+      <span class="label">Reagendamientos usados</span>
+      <span class="value">{{ customer.reschedule_count }} / {{ customer.max_reschedules }}</span>
+    </div>
+
+    {% if events %}
+    <div class="events">
+      <h3>Actividad reciente</h3>
+      {% for e in events %}
+      <div class="event-item">
+        <div class="event-time">{{ e.created_at }}</div>
+        <div class="event-msg">{{ e.message or e.event_type }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <p class="refresh-note">Esta página se actualiza automáticamente cada 60 segundos.</p>
+  </div>
+</div>
+{% endif %}
+
+<script>
+  // Format the payment deadline in the user's local timezone (Costa Rica)
+  const el = document.getElementById('deadline-display');
+  if (el && el.dataset.utc) {
+    try {
+      const d = new Date(el.dataset.utc.replace('Z', '+00:00'));
+      el.textContent = d.toLocaleString('es-CR', {
+        timeZone: 'America/Costa_Rica',
+        day:    '2-digit',
+        month:  '2-digit',
+        year:   'numeric',
+        hour:   '2-digit',
+        minute: '2-digit',
+      });
+    } catch (e) { /* leave raw value on error */ }
+  }
+</script>
+
+</body>
+</html>
